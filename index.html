@@ -8,7 +8,7 @@
 </style></head>
 <body><div id="shell">
 <canvas id="game" width="960" height="540"></canvas>
-<div class="hud" id="hud" style="display:none"><div class="playerhud"><canvas class="face" id="face" width="52" height="52"></canvas><div class="meters"><div class="bugname" id="name">BANTER</div><div class="health"><i id="hp"></i></div><div class="timerbar"><i id="xp"></i></div></div></div><div class="rightHud"><div class="round" id="round">RONDA 1</div><div id="coin">◆ 0</div></div></div>
+<div class="hud" id="hud" style="display:none"><div class="playerhud"><canvas class="face" id="face" width="52" height="52"></canvas><div class="meters"><div class="bugname" id="name">BANTER</div><div class="health"><i id="hp"></i></div><div class="timerbar"><i id="xp"></i></div><div class="bugname" id="xptext">XP 0/100</div></div></div><div class="rightHud"><div class="round" id="round">RONDA 1</div><div id="coin">◆ 0</div></div></div>
 <div class="toast" id="toast"></div>
 <div class="touch" id="touch"><div class="dpad"><button class="u" data-key="w">▲</button><button class="l" data-key="a">◀</button><button class="d" data-key="s">▼</button><button class="r" data-key="d">▶</button></div><button class="dash" id="dash">↯</button></div>
 <div class="screen title" id="title"><div><div class="logo">BUG BRAWL<small>ARENAS DE PATIO</small></div><div class="menu"><button class="bigbtn" id="play">JUGAR</button><button class="bigbtn" id="collection">COLECCIÓN</button></div></div></div>
@@ -19,6 +19,7 @@
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=960,H=540,keys={},bullets=[],particles=[],enemies=[],traps=[],roster=[];
 let mode='title',last=performance.now(),time=60,round=1,score=0,coins=120,shake=0,ended=false,selectedBug=0,selectedSkill=0,activeRosterIndex=0;
+let xp=0,xpNeeded=100;
 const ROUND_SECONDS=60;
 const bugs=[
  {name:'Escarabajo',color:'#d9673e',shell:'#b84b35',hp:140,atk:24,spd:92,def:18,awr:9,desc:'Voluminoso y contundente'},
@@ -92,7 +93,7 @@ function startRound(){
 }
 function makeTraps(){traps.length=0;for(let i=0;i<3+round;i++){let x=rand(170,790),y=rand(150,390);traps.push({x,y,r:rand(18,27),type:Math.random()<.5?'hole':'glue',cd:0})}}
 function startArena(){
-  roster.length=0;round=1;score=0;activeRosterIndex=0;setupPlayer();
+  roster.length=0;round=1;score=0;xp=0;xpNeeded=100;activeRosterIndex=0;setupPlayer();
   roster.push({bugIndex:selectedBug,name:bugs[selectedBug].name,hp:player.hp,maxHp:player.maxHp,atk:player.atk,spd:player.spd,def:player.def,level:player.level,alive:true,skill:selectedSkill});
   startRound();showScreen('none');document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
   document.getElementById('hud').style.display='flex';document.getElementById('touch').style.display='none';
@@ -150,7 +151,7 @@ function update(dt){
         bullets.splice(i,1);
         if(e.hp<=0){
           burst(e.x,e.y,'#dc6a45',10);
-          score+=100; coins+=8; player.kills++;
+          score+=100; coins+=8; player.kills++; xp+=30;
           enemies.splice(j,1);
           if(enemies.length===0){setTimeout(()=>nextRound(),350)}
         }
@@ -199,14 +200,15 @@ function update(dt){
     return;
   }
   document.getElementById('hp').style.width=Math.max(0,player.hp/player.maxHp*100)+'%';
-  document.getElementById('xp').style.width=Math.max(0,time/ROUND_SECONDS*100)+'%';
+  document.getElementById('xp').style.width=Math.min(100,xp/xpNeeded*100)+'%';
+  document.getElementById('xptext').textContent='XP '+xp+'/'+xpNeeded;
   document.getElementById('round').textContent='RONDA '+round+' · '+Math.ceil(time)+'s';
   document.getElementById('coin').textContent='◆ '+coins;
 }
 
-function nextRound(){if(ended)return;ended=true;showLevelScreen()}
+function nextRound(){if(ended)return;ended=true;syncActive();coins+=15;document.getElementById('hud').style.display='none';if(xp>=xpNeeded){xp-=xpNeeded;xpNeeded+=50;showLevelScreen()}else showShop()}
 function syncActive(){const b=roster[activeRosterIndex];if(!b)return;Object.assign(b,{hp:player.hp,maxHp:player.maxHp,atk:player.atk,spd:player.spd,def:player.def,level:player.level})}
-function showLevelScreen(){syncActive();mode='level';document.getElementById('hud').style.display='none';player.level++;coins+=15;const box=document.createElement('div');box.className='screen';box.style.cssText='display:grid;place-items:center;background:#11160de8';box.innerHTML='<div class="panel" style="position:relative;width:min(520px,86vw);height:auto;background:#26251a;padding:22px;text-align:center"><h1>¡NIVEL '+player.level+'!</h1><p>Tu bicho ganó fuerza. Elige una mejora.</p><div id="lvlopts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div></div>';document.getElementById('shell').appendChild(box);const opts=[['MORDISCO +8',()=>player.atk+=8],['CORAZA +6',()=>{player.def+=6;player.maxHp+=20;player.hp+=20}],['PATAS +25',()=>player.spd+=25],['VITALIDAD +35',()=>{player.maxHp+=35;player.hp+=35}],['DINERO +25',()=>coins+=25],['RECUPERAR VIDA',()=>player.hp=player.maxHp]];opts.forEach(o=>{const b=document.createElement('button');b.textContent=o[0];b.onclick=()=>{o[1]();syncActive();box.remove();showShop()};box.querySelector('#lvlopts').appendChild(b)})}
+function showLevelScreen(){mode='level';document.getElementById('hud').style.display='none';player.level++;const box=document.createElement('div');box.className='screen';box.style.cssText='display:grid;place-items:center;background:#11160de8';box.innerHTML='<div class="panel" style="position:relative;width:min(520px,86vw);height:auto;background:#26251a;padding:22px;text-align:center"><h1>¡NIVEL '+player.level+'!</h1><p>Tu bicho ganó fuerza. Elige una mejora.</p><div id="lvlopts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div></div>';document.getElementById('shell').appendChild(box);const opts=[['MORDISCO +8',()=>player.atk+=8],['CORAZA +6',()=>{player.def+=6;player.maxHp+=20;player.hp+=20}],['PATAS +25',()=>player.spd+=25],['VITALIDAD +35',()=>{player.maxHp+=35;player.hp+=35}],['DINERO +25',()=>coins+=25],['RECUPERAR VIDA',()=>player.hp=player.maxHp]];opts.forEach(o=>{const b=document.createElement('button');b.textContent=o[0];b.onclick=()=>{o[1]();syncActive();box.remove();showShop()};box.querySelector('#lvlopts').appendChild(b)})}
 function hasLivingBugs(){return roster.some(b=>b.alive)}
 function showShop(){mode='shop';const box=document.createElement('div');box.className='screen';box.style.cssText='display:grid;place-items:center;background:#11160de8';box.innerHTML='<div class="panel" style="position:relative;width:min(760px,92vw);height:auto;background:#26251a;padding:18px;text-align:center"><h1>TIENDA DEL PATIO</h1><p>◆ <b id="shopCoins">'+coins+'</b> monedas · Bichos vivos: '+roster.filter(b=>b.alive).length+'</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"><button id="itemAtk">HOJA AFILADA<br><small>Atq +12 · 35◆</small></button><button id="itemDef">CAPARAZÓN<br><small>Def +8 · 35◆</small></button><button id="itemHp">BAYA PODEROSA<br><small>+40 HP · 30◆</small></button><button id="lootBox" style="grid-column:1/3">FRASCO DE BICHO<br><small>Captura aleatoria · 60◆</small></button><button id="nextArena">SIGUIENTE ARENA ▶</button></div></div>';document.getElementById('shell').appendChild(box);function spend(cost){if(coins<cost){showToast('No tienes suficientes monedas');return false}coins-=cost;box.querySelector('#shopCoins').textContent=coins;return true}box.querySelector('#itemAtk').onclick=()=>{if(spend(35)){player.atk+=12;syncActive();showToast('¡Hoja afilada equipada!')}};box.querySelector('#itemDef').onclick=()=>{if(spend(35)){player.def+=8;syncActive();showToast('¡Caparazón equipado!')}};box.querySelector('#itemHp').onclick=()=>{if(spend(30)){player.maxHp+=40;player.hp=player.maxHp;syncActive();showToast('¡Bicho fortalecido!')}};box.querySelector('#lootBox').onclick=()=>{if(!spend(60))return;const i=Math.floor(Math.random()*bugs.length),b=bugs[i];roster.push({bugIndex:i,name:b.name,color:b.color,shell:b.shell,hp:b.hp,maxHp:b.hp,atk:b.atk,spd:b.spd,def:b.def,level:1,alive:true,skill:Math.floor(Math.random()*skills.length)});box.querySelector('#lootBox').disabled=true;box.querySelector('#lootBox').innerHTML='¡CAPTURADO! '+b.name+'<br><small>Se unió a tu colección</small>';showToast('¡Nuevo bicho capturado!')};box.querySelector('#nextArena').onclick=()=>{box.remove();showRosterChoice()}}
 function showRosterChoice(){
