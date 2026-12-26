@@ -29,6 +29,14 @@ const bugs=[
  {name:'Luciernaga',color:'#73a76b',shell:'#d9d36a',hp:100,atk:16,spd:132,def:9,awr:18,desc:'Maneja la luz'},
  {name:'Abeja',color:'#d6a94f',shell:'#e9d269',hp:105,atk:22,spd:138,def:7,awr:15,desc:'Picadura veloz'}
 ];
+const attackSets={
+  0:[['Pinza golpe','melee',0.95,1.55,48,0],['Carga blindada','melee',1.35,4.2,72,55],['Caparazón giro','melee',1.1,3.4,58,35],['Torrente pétreo','ranged',1.55,5.2,44,285]],
+  1:[['Mandíbula veloz','melee',0.48,1.8,34,0],['Túnel de hormiga','melee',0.8,3.0,45,65],['Embate colonia','melee',1.1,4.5,68,40],['Salpicadura ácida','ranged',1.25,4.8,42,310]],
+  2:[['Golpe manchado','melee',0.72,2.0,38,0],['Ala explosiva','melee',1.0,3.6,52,45],['Rebote alegre','melee',1.15,4.4,63,60],['Destello de suerte','ranged',1.45,5.0,46,290]],
+  3:[['Cornada brutal','melee',1.05,2.8,62,0],['Embiste', 'melee',1.25,4.8,76,75],['Aplaste','melee',1.35,5.5,82,30],['Roca pesada','ranged',1.7,6.2,58,220]],
+  4:[['Zumbido lunar','melee',0.58,2.2,36,0],['Pulso luminoso','melee',0.95,3.8,48,50],['Ráfaga de luz','ranged',1.05,4.2,52,360],['Luz cegadora','ranged',1.6,6.5,68,250]],
+  5:[['Picotazo','melee',0.55,1.8,40,0],['Dardos flotantes','ranged',0.82,3.2,44,370],['Aguijón directo','melee',1.0,4.0,58,35],['Polen en espiral','ranged',1.35,5.8,62,300]]
+};
 const skills=[
  {name:'MANDÍBULAS DE HIERRO',text:'Ataque +10',apply:p=>p.atk+=10},
  {name:'CORAZA GRUESA',text:'Defensa +8 y 25 HP',apply:p=>{p.def+=8;p.maxHp+=25;p.hp+=25}},
@@ -37,7 +45,7 @@ const skills=[
  {name:'IMÁN DE CUCHES',text:'Recoge recompensas más lejos',apply:p=>p.magnet+=40},
  {name:'EMPUJE DE JUGUETE',text:'Mayor empuje al golpear',apply:p=>p.push+=100}
 ];
-const player={x:480,y:300,r:17,hp:140,maxHp:140,atk:24,spd:92,def:18,cd:0,cdBase:.55,dir:0,inv:0,magnet:18,push:160,level:1,kills:0};
+const player={x:480,y:300,r:17,hp:140,maxHp:140,atk:24,spd:92,def:18,cd:0,cdBase:.55,dir:0,inv:0,magnet:18,push:160,level:1,kills:0,attackCds:[0,0,0,0],action:0};
 function rand(a,b){return a+Math.random()*(b-a)}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function showTitle(){mode='title';document.querySelectorAll('.screen').forEach(s=>s.style.display='none');document.getElementById('title').style.display='grid';document.getElementById('hud').style.display='none';document.getElementById('touch').style.display='none'}
@@ -67,7 +75,7 @@ function buildSkills(){
 function setupPlayer(member=null){
   const b=member?bugs[member.bugIndex]:bugs[selectedBug];
   if(member)selectedBug=member.bugIndex;
-  Object.assign(player,{x:480,y:300,hp:member?member.hp:b.hp,maxHp:member?member.maxHp:b.hp,atk:member?member.atk:b.atk,spd:member?member.spd:b.spd,def:member?member.def:b.def,cd:0,cdBase:.55,inv:0,dir:0,level:member?member.level:1,kills:0,magnet:18,push:160});
+  Object.assign(player,{x:480,y:300,hp:member?member.hp:b.hp,maxHp:member?member.maxHp:b.hp,atk:member?member.atk:b.atk,spd:member?member.spd:b.spd,def:member?member.def:b.def,cd:0,cdBase:.55,inv:0,dir:0,level:member?member.level:1,kills:0,magnet:18,push:160,attackCds:[0,0,0,0],action:0});
   if(!member)skills[selectedSkill].apply(player);
   drawFace(b);
 }
@@ -79,7 +87,7 @@ function spawnEnemy(bugIndex){
   if(side===0){x=rand(100,860);y=120}else if(side===1){x=850;y=rand(130,430)}else if(side===2){x=rand(100,860);y=430}else{x=110;y=rand(130,430)}
   const bug=bugs[bugIndex],scale=1+(round-1)*.12;
   const hp=Math.round((bug.hp*.68+round*7)*scale);
-  enemies.push({x,y,r:bugIndex===0||bugIndex===3?18:15,hp,maxHp:hp,spd:Math.max(48,bug.spd*.48+rand(-8,8)),atk:Math.round((bug.atk*.65+round)*scale),kind:bug.name,bugIndex,def:Math.round(bug.def*.45+round),cd:rand(0,.8),dir:0,pushx:0,pushy:0,flash:0});
+  enemies.push({x,y,r:bugIndex===0||bugIndex===3?18:15,hp,maxHp:hp,spd:Math.max(48,bug.spd*.48+rand(-8,8)),atk:Math.round((bug.atk*.65+round)*scale),kind:bug.name,bugIndex,def:Math.round(bug.def*.45+round),cd:rand(0,.8),attackCds:[0,0,0,0],action:0,dir:0,pushx:0,pushy:0,flash:0});
 }
 function startRound(){
   time=ROUND_SECONDS;ended=false;mode='arena';
@@ -101,7 +109,60 @@ function startArena(){
 function showToast(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(t.timer);t.timer=setTimeout(()=>t.style.opacity=0,1600)}
 function burst(x,y,c,n){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-90,90),vy:rand(-90,90),life:rand(.25,.6),c,r:rand(2,5)})}
 function dash(){if(mode==='arena'&&player.inv<=0){let dx=Math.cos(player.dir),dy=Math.sin(player.dir);player.x+=dx*55;player.y+=dy*55;player.inv=.45;burst(player.x,player.y,'#efdb83',6)}}
-function shoot(){if(mode==='arena'&&player.cd<=0){let target=null,best=999;for(const e of enemies){let d=dist(player,e);if(d<best){best=d;target=e}}if(!target)return;let a=Math.atan2(target.y-player.y,target.x-player.x);player.dir=a;player.cd=player.cdBase;bullets.push({x:player.x+Math.cos(a)*20,y:player.y+Math.sin(a)*20,vx:Math.cos(a)*330,vy:Math.sin(a)*330,r:5,dmg:player.atk,life:1.25})}}
+function nearestTarget(from,targets){let target=null,best=9999;for(const t of targets){const d=dist(from,t);if(d<best){best=d;target=t}}return target}
+function executeAttack(attacker,attackIndex,target,isPlayer=false){
+  if(!target)return;
+  const bugIndex=isPlayer?selectedBug:attacker.bugIndex;
+  const set=attackSets[bugIndex]||attackSets[0];
+  const a=set[Math.max(0,Math.min(set.length-1,attackIndex))];
+  const [,type,cooldown,duration,dmg,range]=a;
+  if(attacker.action>0)return;
+  const d=dist(attacker,target);
+  if(type==='ranged'&&!isPlayer&&d>range)return;
+  if(type==='melee'&&!isPlayer&&d>range)return;
+  attacker.attackCds[attackIndex]=cooldown;
+  attacker.action=duration;
+  attacker.dir=Math.atan2(target.y-attacker.y,target.x-attacker.x);
+  const damage=Math.round(dmg*(attacker.atk/20));
+  if(type==='ranged'){
+    const speed=range>=300?range:range*1.2;
+    bullets.push({x:attacker.x+Math.cos(attacker.dir)*22,y:attacker.y+Math.sin(attacker.dir)*22,vx:Math.cos(attacker.dir)*speed,vy:Math.sin(attacker.dir)*speed,r:5,dmg:damage,life:1.8,enemy:isPlayer?false:true,color:bugIndex===4?'#d9d36a':'#f1d46a',owner:attacker});
+  }else{
+    burst(attacker.x+Math.cos(attacker.dir)*20,attacker.y+Math.sin(attacker.dir)*20,'#fff1bc',5);
+    if(d<range+target.r){
+      if(isPlayer){
+        const dealt=Math.max(4,damage-target.def);
+        target.hp-=dealt;target.flash=.12;
+        target.pushx+=Math.cos(attacker.dir)*attacker.push;
+        target.pushy+=Math.sin(attacker.dir)*attacker.push;
+        burst(target.x,target.y,'#dc6a45',6);
+        if(target.hp<=0)defeatEnemy(target);
+      }else if(player.inv<=0){
+        const dealt=Math.max(3,damage-player.def);
+        player.hp-=dealt;player.inv=.55;shake=7;
+        player.x+=Math.cos(attacker.dir)*25;player.y+=Math.sin(attacker.dir)*25;
+        burst(player.x,player.y,'#df4b38',7);
+        if(player.hp<=0)loseActiveBug();
+      }
+    }
+  }
+}
+function shoot(){
+  if(mode!=='arena')return;
+  if(player.action>0)return;
+  const target=nearestTarget(player,enemies);if(!target)return;
+  let chosen=-1;
+  for(let i=0;i<4;i++)if(player.attackCds[i]<=0){chosen=i;break}
+  if(chosen<0)return;
+  executeAttack(player,chosen,target,true);
+}
+function defeatEnemy(e){
+  burst(e.x,e.y,'#dc6a45',10);
+  score+=100;coins+=8;player.kills++;xp+=30;
+  const index=enemies.indexOf(e);
+  if(index>=0)enemies.splice(index,1);
+  if(enemies.length===0)setTimeout(()=>nextRound(),350);
+}
 function loseActiveBug(){
   if(mode!=='arena')return;
   const member=roster[activeRosterIndex];
@@ -114,6 +175,8 @@ function update(dt){
   time=Math.max(0,time-dt);
   player.cd=Math.max(0,player.cd-dt);
   player.inv=Math.max(0,player.inv-dt);
+  player.action=Math.max(0,(player.action||0)-dt);
+  for(let c=0;c<4;c++)player.attackCds[c]=Math.max(0,player.attackCds[c]-dt);
 
   let tx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
   let ty=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
@@ -139,6 +202,15 @@ function update(dt){
     let b=bullets[i];
     b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
     if(b.x<80||b.x>880||b.y<90||b.y>470||b.life<=0){bullets.splice(i,1);continue}
+    if(b.enemy){
+      if(dist(b,player)<b.r+player.r&&player.inv<=0){
+        let damage=Math.max(3,b.dmg-player.def);
+        player.hp-=damage;player.inv=.55;shake=5;
+        burst(b.x,b.y,'#df4b38',7);bullets.splice(i,1);
+        if(player.hp<=0)loseActiveBug();
+      }
+      continue;
+    }
     for(let j=enemies.length-1;j>=0;j--){
       let e=enemies[j];
       if(dist(b,e)<b.r+e.r){
@@ -147,14 +219,9 @@ function update(dt){
         let a=Math.atan2(e.y-b.y,e.x-b.x);
         e.pushx+=Math.cos(a)*player.push;
         e.pushy+=Math.sin(a)*player.push;
-        burst(b.x,b.y,'#f1d46a',5);
+        burst(b.x,b.y,b.color||'#f1d46a',5);
         bullets.splice(i,1);
-        if(e.hp<=0){
-          burst(e.x,e.y,'#dc6a45',10);
-          score+=100; coins+=8; player.kills++; xp+=30;
-          enemies.splice(j,1);
-          if(enemies.length===0){setTimeout(()=>nextRound(),350)}
-        }
+        if(e.hp<=0)defeatEnemy(e);
         break;
       }
     }
@@ -162,19 +229,28 @@ function update(dt){
 
   for(let i=enemies.length-1;i>=0;i--){
     let e=enemies[i];
-    e.flash=Math.max(0,e.flash-dt); e.cd-=dt;
-    e.pushx*=.92; e.pushy*=.92;
+    e.flash=Math.max(0,e.flash-dt);e.cd=Math.max(0,e.cd-dt);e.action=Math.max(0,(e.action||0)-dt);
+    for(let c=0;c<4;c++)e.attackCds[c]=Math.max(0,e.attackCds[c]-dt);
+    e.pushx*=.92;e.pushy*=.92;
     let dx=player.x-e.x,dy=player.y-e.y,l=Math.hypot(dx,dy)||1;
     e.dir=Math.atan2(dy,dx);
-    e.x+=(dx/l*e.spd+e.pushx)*dt;
-    e.y+=(dy/l*e.spd+e.pushy)*dt;
-    if(dist(e,player)<e.r+player.r&&e.cd<=0&&player.inv<=0){
-      let damage=Math.max(3,e.atk-player.def);
-      player.hp-=damage; player.inv=.8; e.cd=.9;
-      shake=7;
-      e.pushx-=dx/l*120; e.pushy-=dy/l*120;
-      burst(player.x,player.y,'#df4b38',7);
-      if(player.hp<=0)loseActiveBug()
+    if(e.action<=0){
+      const set=attackSets[e.bugIndex]||attackSets[0];
+      const d=dist(e,player);
+      let candidates=[];
+      for(let c=0;c<4;c++){
+        const attack=set[c];
+        if(e.attackCds[c]<=0&&d<=attack[5]+e.r+player.r)candidates.push(c);
+      }
+      if(candidates.length===0){
+        e.x+=(dx/l*e.spd+e.pushx)*dt;
+        e.y+=(dy/l*e.spd+e.pushy)*dt;
+      }else{
+        const c=candidates[Math.floor(Math.random()*candidates.length)];
+        executeAttack(e,c,player,false);
+      }
+    }else{
+      e.x+=e.pushx*dt;e.y+=e.pushy*dt;
     }
   }
 
