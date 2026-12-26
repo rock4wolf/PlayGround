@@ -91,6 +91,7 @@ function spawnEnemy(bugIndex){
 }
 function startRound(){
   time=ROUND_SECONDS;ended=false;mode='arena';
+  player.action=0;player.attackCds=[0,0,0,0];
   bullets.length=0;particles.length=0;enemies.length=0;
   makeTraps();
   const pool=bugs.map((_,i)=>i);
@@ -101,10 +102,12 @@ function startRound(){
 }
 function makeTraps(){traps.length=0;for(let i=0;i<3+round;i++){let x=rand(170,790),y=rand(150,390);traps.push({x,y,r:rand(18,27),type:Math.random()<.5?'hole':'glue',cd:0})}}
 function startArena(){
-  roster.length=0;round=1;score=0;xp=0;xpNeeded=100;activeRosterIndex=0;setupPlayer();
+  roster.length=0;round=1;score=0;xp=0;xpNeeded=100;activeRosterIndex=0;ended=false;setupPlayer();
   roster.push({bugIndex:selectedBug,name:bugs[selectedBug].name,hp:player.hp,maxHp:player.maxHp,atk:player.atk,spd:player.spd,def:player.def,level:player.level,alive:true,skill:selectedSkill});
   startRound();showScreen('none');document.querySelectorAll('.screen').forEach(s=>s.style.display='none');
   document.getElementById('hud').style.display='flex';document.getElementById('touch').style.display='none';
+  document.getElementById('name').textContent=bugs[selectedBug].name.toUpperCase();
+  document.getElementById('round').textContent='RONDA 1 · 60s';
 }
 function showToast(s){const t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(t.timer);t.timer=setTimeout(()=>t.style.opacity=0,1600)}
 function burst(x,y,c,n){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-90,90),vy:rand(-90,90),life:rand(.25,.6),c,r:rand(2,5)})}
@@ -296,7 +299,7 @@ function showRosterChoice(){
   roster.forEach((b,i)=>{
     if(!b.alive)return;
     const btn=document.createElement('button');btn.innerHTML=b.name+' — Nv. '+b.level+'<br><small>'+b.hp+'/'+b.maxHp+' HP</small>';
-    btn.onclick=()=>{box.remove();activeRosterIndex=i;round++;setupPlayer(b);startRound();document.getElementById('hud').style.display='flex'};
+    btn.onclick=()=>{box.remove();activeRosterIndex=i;round++;ended=false;setupPlayer(b);startRound();document.getElementById('hud').style.display='flex';document.getElementById('name').textContent=b.name.toUpperCase();document.getElementById('round').textContent='RONDA '+round+' · 60s'};
     box.querySelector('#rosterGrid').appendChild(btn);
   });
 }
